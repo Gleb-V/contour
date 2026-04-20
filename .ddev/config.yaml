@@ -1,0 +1,80 @@
+name: contour
+type: wordpress
+docroot: app/wp
+php_version: "8.3"
+webserver_type: nginx-fpm
+xdebug_enabled: false
+additional_hostnames: []
+additional_fqdns: []
+database:
+  type: mysql
+  version: "5.7"
+use_dns_when_possible: true
+composer_version: "2"
+web_environment: []
+corepack_enable: false
+
+hooks:
+  post-start:
+    - exec: |
+        echo "Checking WordPress bootstrap..."
+        cd /var/www/html/app/wp || exit 1
+
+        echo "Waiting for database connection..."
+        while ! mysqladmin ping -hdb --silent; do
+          sleep 2
+        done
+
+        if [ ! -f wp-includes/version.php ]; then
+          echo "Downloading WordPress core..."
+          wp core download --locale=ru_RU --version=6.8
+        fi
+
+        if [ ! -f wp-config.php ]; then
+          echo "Creating wp-config.php..."
+          wp config create \
+            --dbname=db \
+            --dbuser=db \
+            --dbpass=db \
+            --dbhost=db
+        fi
+
+        if ! wp core is-installed; then
+          echo "Installing WordPress..."
+          wp core install \
+            --url="${DDEV_PRIMARY_URL}" \
+            --title="Contour" \
+            --admin_user=admin \
+            --admin_password=1234567 \
+            --admin_email=admin@example.com
+        else
+          echo "WordPress is already installed, skipping installation."
+        fi
+
+        echo "Preparing symlinks..."
+        cd /var/www/html || exit 1
+        mkdir -p app/wp/wp-content/plugins app/wp/wp-content/themes
+          
+        for d in app/plugins/*; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            target="app/wp/wp-content/plugins/$name"
+            [ -L "$target" ] || [ -e "$target" ] && rm -rf "$target"
+            ln -s "../../../plugins/$name" "$target"
+        done
+          
+        for d in app/themes/*; do
+            [ -d "$d" ] || continue
+            name=$(basename "$d")
+            target="app/wp/wp-content/themes/$name"
+            [ -L "$target" ] || [ -e "$target" ] && rm -rf "$target"
+            ln -s "../../../themes/$name" "$target"
+        done
+
+        if [ -f /var/www/html/docker/images/wp-php-fpm/install-plugins.sh ]; then
+          echo "Installing plugins..."
+          cd /var/www/html/app/wp || exit 1
+          bash /var/www/html/docker/images/wp-php-fpm/install-plugins.sh
+        else
+          echo "install-plugins.sh not found, skipping plugin installation."
+        fi

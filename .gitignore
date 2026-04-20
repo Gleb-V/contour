@@ -1,0 +1,10 @@
+/app/cache/
+/app/wp/
+/docker/.env
+/app/theme/composer.lock
+/app/theme/vendor/
+/credentials/
+/app/themes/ac-shop/assets/node_modules/
+/static-layout/assets/node_modules/
+/.idea/
+/app/themes/contour/vendor/
